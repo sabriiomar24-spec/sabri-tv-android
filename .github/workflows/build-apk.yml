@@ -17,6 +17,7 @@ jobs:
           unzip -q "$(ls *.zip | head -n 1)" -d project
           DIR=$(dirname "$(find project -name settings.gradle.kts | head -n 1)")
           echo "PROJECT_DIR=$DIR" >> $GITHUB_ENV
+          ls -la "$DIR"
 
       - uses: actions/setup-java@v4
         with:
@@ -32,7 +33,16 @@ jobs:
 
       - name: Build Debug APK
         working-directory: ${{ env.PROJECT_DIR }}
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: gradle assembleDebug --no-daemon --console=plain 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
+
+      - name: Show error summary
+        if: failure()
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          echo "=========== ERROR SUMMARY ==========="
+          grep -n -E "^e: |error:|What went wrong|Could not|Execution failed|not found|Caused by" build.log | head -30
+          echo "-------- details --------"
+          grep -A 8 "What went wrong" build.log | head -30
 
       - uses: actions/upload-artifact@v4
         with:
